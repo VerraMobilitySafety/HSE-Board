@@ -84,6 +84,29 @@ function policyViewer(entry, title) {
       const url = await entry.ready;
       if (!pages.isConnected || policyDownload !== entry) return;
       doc = await window.pdfjsLib.getDocument({url: url || entry.url, isEvalSupported: false}).promise;
+      const sheet = document.createElement('div');
+      sheet.className = 'policy-sheet';
+      pages.replaceChildren(sheet);
+      let currentPage = 1;
+      if (doc.numPages > 1) {
+        const controls = document.createElement('nav');
+        controls.className = 'policy-page-controls';
+        const previous = boardText('button', 'Previous');
+        const next = boardText('button', 'Next');
+        const label = boardText('span');
+        function selectPage(number) {
+          currentPage = number;
+          for (const canvas of sheet.children) canvas.hidden = Number(canvas.dataset.page) !== number;
+          previous.disabled = number === 1;
+          next.disabled = number === doc.numPages;
+          label.textContent = 'Page ' + number + ' of ' + doc.numPages;
+        }
+        previous.onclick = () => selectPage(currentPage - 1);
+        next.onclick = () => selectPage(currentPage + 1);
+        controls.append(previous, label, next);
+        pages.append(controls);
+        selectPage(1);
+      }
       for (let number = 1; number <= doc.numPages; number++) {
         if (!pages.isConnected || policyDownload !== entry) break;
         const page = await doc.getPage(number);
@@ -93,13 +116,13 @@ function policyViewer(entry, title) {
         const canvas = document.createElement('canvas');
         canvas.width = Math.ceil(viewport.width);
         canvas.height = Math.ceil(viewport.height);
-        canvas.style.cssText = 'display:block;max-width:100%;height:auto;margin:0 auto 12px;background:white';
+        canvas.dataset.page = number;
         canvas.setAttribute('role', 'img');
         canvas.setAttribute('aria-label', (title || 'IMS Policy') + ', page ' + number + ' of ' + doc.numPages);
         await page.render({canvasContext:canvas.getContext('2d'), viewport}).promise;
         if (!pages.isConnected || policyDownload !== entry) break;
-        if (number === 1) pages.replaceChildren();
-        pages.append(canvas);
+        canvas.hidden = number !== currentPage;
+        sheet.append(canvas);
         page.cleanup();
       }
     } catch {

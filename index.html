@@ -3137,6 +3137,13 @@ body > .ad-overlay{
   margin: 0 auto;
 }
 #panelBody > p { margin-block: 8px; }
+#overlay #panelBody:has([data-ims-policy]) { display:flex; flex-direction:column; }
+[data-ims-policy] { flex:1 1 0; min-height:0; display:flex; flex-direction:column; }
+.policy-sheet { flex:1 1 0; min-height:0; display:grid; place-items:center; grid-template:minmax(0,1fr) / minmax(0,1fr); }
+.policy-sheet canvas { display:block; height:100%; width:100%; object-fit:contain; }
+.policy-sheet canvas[hidden] { display:none; }
+.policy-page-controls { display:flex; justify-content:center; align-items:center; gap:1em; padding-top:6px; }
+.policy-page-controls button { font:inherit; padding:.45em 1em; border:0; border-radius:8px; }
 </style></head>
 <body>
 <div class="screen">
@@ -3289,7 +3296,7 @@ if(window.pdfjsLib){
     "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 }
 </script>
-<script src="board-live.js?v=20261202-inline-policy"></script>
+<script src="board-live.js?v=20261202-policy-fit"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const requestedSiteKey = params.get("site") || "south-melbourne";

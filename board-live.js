@@ -69,22 +69,47 @@ function preparePolicyPdf() {
       }
     })();
   }
-  if (previous && document.querySelector('#overlay.active iframe[data-ims-policy]')) {
+  if (previous && document.querySelector('#overlay.active [data-ims-policy]')) {
     renderManagedResource('ims');
   }
 }
 
 function policyViewer(entry, title) {
-  const frame = document.createElement('iframe');
-  frame.className = 'board-managed-media';
-  frame.title = title || 'IMS Policy';
-  frame.dataset.imsPolicy = '';
-  entry.ready.then(objectUrl => {
-    if (frame.isConnected && policyDownload === entry) {
-      frame.src = (objectUrl || entry.url) + '#toolbar=0&navpanes=0&view=FitH';
+  const pages = document.createElement('div');
+  pages.dataset.imsPolicy = '';
+  pages.textContent = 'Loading policy…';
+  async function display() {
+    let doc;
+    try {
+      const url = await entry.ready;
+      if (!pages.isConnected || policyDownload !== entry) return;
+      doc = await window.pdfjsLib.getDocument({url: url || entry.url, isEvalSupported: false}).promise;
+      for (let number = 1; number <= doc.numPages; number++) {
+        if (!pages.isConnected || policyDownload !== entry) break;
+        const page = await doc.getPage(number);
+        const base = page.getViewport({scale: 1});
+        const scale = Math.min(2.5, Math.max(1, pages.clientWidth / base.width));
+        const viewport = page.getViewport({scale});
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        canvas.style.cssText = 'display:block;max-width:100%;height:auto;margin:0 auto 12px;background:white';
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', (title || 'IMS Policy') + ', page ' + number + ' of ' + doc.numPages);
+        await page.render({canvasContext:canvas.getContext('2d'), viewport}).promise;
+        if (!pages.isConnected || policyDownload !== entry) break;
+        if (number === 1) pages.replaceChildren();
+        pages.append(canvas);
+        page.cleanup();
+      }
+    } catch {
+      pages.textContent = 'The policy could not be displayed. Close and reopen it to try again.';
+    } finally {
+      if (doc) await doc.destroy();
     }
-  });
-  return frame;
+  }
+  display();
+  return pages;
 }
 
 function tileMedia(key, url, type, title) {

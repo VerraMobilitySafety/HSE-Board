@@ -36,7 +36,61 @@ function prepareEvacuationImage() {
   }
 }
 
+let policyDownload = null;
+
+function preparePolicyPdf() {
+  const source = managedBoard?.source_cards?.ims;
+  const resource = resourceFor('ims');
+  const url = source
+    ? (source.available && source.type === 'pdf' && source.file_url)
+    : (resource?.enabled !== false && resource?.media_type === 'pdf' && resource.media_url);
+  const version = source?.version || '';
+  if (url === policyDownload?.url && version === policyDownload?.version) return;
+  const previous = policyDownload;
+  policyDownload = null;
+  if (previous) {
+    previous.controller.abort();
+    if (previous.objectUrl) URL.revokeObjectURL(previous.objectUrl);
+  }
+  if (url) {
+    const entry = {url, version, controller: new AbortController(), objectUrl: null};
+    policyDownload = entry;
+    entry.ready = (async () => {
+      try {
+        const response = await fetch(url, {signal: entry.controller.signal});
+        if (!response.ok) return null;
+        const blob = await response.blob();
+        const signature = await blob.slice(0, 5).text();
+        if (signature !== '%PDF-' || policyDownload !== entry) return null;
+        entry.objectUrl = URL.createObjectURL(new Blob([blob], {type: 'application/pdf'}));
+        return entry.objectUrl;
+      } catch {
+        return null;
+      }
+    })();
+  }
+  if (previous && document.querySelector('#overlay.active iframe[data-ims-policy]')) {
+    renderManagedResource('ims');
+  }
+}
+
+function policyViewer(entry, title) {
+  const frame = document.createElement('iframe');
+  frame.className = 'board-managed-media';
+  frame.title = title || 'IMS Policy';
+  frame.dataset.imsPolicy = '';
+  entry.ready.then(objectUrl => {
+    if (frame.isConnected && policyDownload === entry) {
+      frame.src = (objectUrl || entry.url) + '#toolbar=0&navpanes=0&view=FitH';
+    }
+  });
+  return frame;
+}
+
 function tileMedia(key, url, type, title) {
+  if (key === 'ims' && type === 'pdf' && policyDownload?.url === url) {
+    return policyViewer(policyDownload, title);
+  }
   if (key === 'map' && type === 'image') {
     prepareEvacuationImage();
     if (evacuationImage?.getAttribute('src') === url) {
@@ -68,7 +122,7 @@ function mountBoardConsultation(){
 }
 function applyManagedResponse(data){
  if(!data?.board||data.site?.id!==siteKey)throw Error('Published Vero board content is unavailable');managedBoard=structuredClone(data.board);publishedBoardRecords=data.records||[];site={name:data.site.name,focus:managedBoard.appearance?.focus_message||'',hsrs:[],links:{},qrImages:{}};const metric=()=>({lastMonth:NaN,target:NaN,history:[]});globalContent={currentFocus:managedBoard.focus||{type:'text',src:'',title:'',text:'',action:'',show_copy:false},tifr:structuredClone(managedBoard.performance?.tifr||metric()),hazards:structuredClone(managedBoard.performance?.hazards||metric())};boardBaseline={site:structuredClone(site),global:structuredClone(globalContent)};
- const focus=publicBoardItem('focus');if(focus&&!managedBoard.source_cards?.focus){site.focus=focus.display.message||focus.public_summary;globalContent.currentFocus={type:focus.display.image_url?'image':'text',src:focus.display.image_url||'',title:focus.title,text:focus.public_summary,action:focus.display.action,show_copy:true};}const performance=publicBoardItem('performance');if(performance){for(const key of['tifr','hazards']){const history=new Map((managedBoard.performance_scope===(performance.site_key==='all'?'all':'site')?globalContent[key].history:[]).map(r=>[r.month,r]));for(const r of publishedBoardRecords.filter(r=>r.kind==='performance'&&r.site_key===performance.site_key).reverse())history.set(r.display.period,{month:r.display.period,value:Number(r.display[key])});globalContent[key]={lastMonth:Number(performance.display[key]),target:Number(performance.display[key+'_target']),history:[...history.values()].slice(-12)};}managedBoard.performance_scope=performance.site_key==='all'?'all':'site';}updateBoardPlaylist();applySite();prepareEvacuationImage();if(activeSourceKey&&document.getElementById('overlay').classList.contains('active'))renderSource(activeSourceKey);
+ const focus=publicBoardItem('focus');if(focus&&!managedBoard.source_cards?.focus){site.focus=focus.display.message||focus.public_summary;globalContent.currentFocus={type:focus.display.image_url?'image':'text',src:focus.display.image_url||'',title:focus.title,text:focus.public_summary,action:focus.display.action,show_copy:true};}const performance=publicBoardItem('performance');if(performance){for(const key of['tifr','hazards']){const history=new Map((managedBoard.performance_scope===(performance.site_key==='all'?'all':'site')?globalContent[key].history:[]).map(r=>[r.month,r]));for(const r of publishedBoardRecords.filter(r=>r.kind==='performance'&&r.site_key===performance.site_key).reverse())history.set(r.display.period,{month:r.display.period,value:Number(r.display[key])});globalContent[key]={lastMonth:Number(performance.display[key]),target:Number(performance.display[key+'_target']),history:[...history.values()].slice(-12)};}managedBoard.performance_scope=performance.site_key==='all'?'all':'site';}updateBoardPlaylist();applySite();prepareEvacuationImage();preparePolicyPdf();if(activeSourceKey&&document.getElementById('overlay').classList.contains('active'))renderSource(activeSourceKey);
 }
 async function refreshPublicBoard(){
  if(boardPollBusy){boardRefreshPending=true;return;}boardPollBusy=true;const key='vero-published-board:'+siteKey;

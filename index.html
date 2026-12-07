@@ -2713,6 +2713,7 @@ body > .ad-overlay{
 }
 
 .overlay .panel #panelIntro{
+  white-space:pre-line;
   color:rgba(255,255,255,.68);
   margin-bottom:0;
 }
@@ -3718,7 +3719,7 @@ function renderHazardsTrend(){
 }
 
 function getContent(){return {
- tifr:{title:'TIFR — Last 12 Months',intro:'Published performance',body:()=>renderTifrTrend()},
+ tifr:{title:'Total Injury Frequency Rate (TIFR)',intro:'Work-related injuries per million hours worked. A lower rate is better.\nCalculation: (number of work-related injuries × 1,000,000) ÷ total hours worked.',body:()=>renderTifrTrend()},
  hazards:{title:'Hazards and Near Misses — Last 12 Months',intro:'Published performance',body:()=>renderHazardsTrend()}
 };}
 
